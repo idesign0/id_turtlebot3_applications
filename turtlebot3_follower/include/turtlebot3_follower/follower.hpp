@@ -17,7 +17,12 @@
 #ifndef TURTLEBOT3_FOLLOWER__FOLLOWER_HPP_
 #define TURTLEBOT3_FOLLOWER__FOLLOWER_HPP_
 
+// tf2 renamed its headers to .hpp and dropped the .h shims after Kilted.
+#if __has_include(<tf2/LinearMath/Quaternion.hpp>)
+#include <tf2/LinearMath/Quaternion.hpp>
+#else
 #include <tf2/LinearMath/Quaternion.h>
+#endif
 #include <tf2_ros/transform_broadcaster.h>
 #include <tf2_ros/static_transform_broadcaster.h>
 #include <tf2_ros/transform_listener.h>

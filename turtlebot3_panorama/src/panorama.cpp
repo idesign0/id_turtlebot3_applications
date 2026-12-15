@@ -39,15 +39,27 @@
 
 #include "turtlebot3_panorama/panorama.hpp"
 
+// tf2 renamed its headers to .hpp and dropped the .h shims after Kilted.
+#if __has_include(<tf2/LinearMath/Quaternion.hpp>)
+#include <tf2/LinearMath/Quaternion.hpp>
+#else
 #include <tf2/LinearMath/Quaternion.h>
+#endif
+// tf2 renamed its headers to .hpp and dropped the .h shims after Kilted.
+#if __has_include(<tf2/utils.hpp>)
+#include <tf2/utils.hpp>
+#else
 #include <tf2/utils.h>
+#endif
 
 #include <memory>
 #include <string>
 #include <cmath>
 
 #include "rclcpp/rclcpp.hpp"
-#include "rcpputils/filesystem_helper.hpp"
+// rcpputils::fs was deprecated in favour of std::filesystem and removed in Rolling; the
+// standard header works on every distro that compiles as C++17 or later.
+#include <filesystem>
 
 
 turtlebot3_panorama::PanoApp::PanoApp(const rclcpp::NodeOptions & options)
@@ -155,7 +167,7 @@ void turtlebot3_panorama::PanoApp::run()
       }
 
       std::string save_path = std::string(home_dir) + "/panorama_results/";
-      rcpputils::fs::create_directories(rcpputils::fs::path(save_path));
+      std::filesystem::create_directories(save_path);
 
       std::string filename = save_path + "stitched_result.jpg";
       cv::imwrite(filename, pano);
@@ -208,7 +220,7 @@ void turtlebot3_panorama::PanoApp::snap()
     }
 
     std::string save_path = std::string(home_dir) + "/panorama_results/";
-    rcpputils::fs::create_directories(rcpputils::fs::path(save_path));
+    std::filesystem::create_directories(save_path);
 
     std::string filename = save_path + "snapshot_" + std::to_string(snapshot_index_++) + ".jpg";
     if (cv::imwrite(filename, images_.back())) {
@@ -330,7 +342,13 @@ void turtlebot3_panorama::PanoApp::camera_image_cb(
 {
   if (store_image_) {
     try {
-      cv::Mat image = cv::imdecode(cv::Mat(msg->data), cv::IMREAD_COLOR);
+      // cv::Mat(msg->data) relied on the uint8[] field being a std::vector; the
+      // generated type in Rolling is a Buffer, which cv::Mat has no constructor for.
+      // Wrapping the bytes explicitly works with either, and copies nothing.
+      const cv::Mat encoded(
+        1, static_cast<int>(msg->data.size()), CV_8UC1,
+        const_cast<unsigned char *>(msg->data.data()));
+      cv::Mat image = cv::imdecode(encoded, cv::IMREAD_COLOR);
 
       if (image.empty()) {
         RCLCPP_WARN(this->get_logger(), "Decoded image is empty.");
